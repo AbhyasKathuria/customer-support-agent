@@ -1,0 +1,36 @@
+metrics_to_run:
+  - routing_correctness
+
+custom_metrics:
+  - name: routing_correctness
+    custom_function: |
+      def evaluate(instance):
+          prompt = instance.get("prompt", {})
+          parts = prompt.get("parts", [])
+          prompt_text = ""
+          if parts:
+              prompt_text = parts[0].get("text", "").lower()
+          
+          response = instance.get("response", {}) or {}
+          res_parts = response.get("parts", [])
+          response_text = ""
+          if res_parts:
+              response_text = res_parts[0].get("text", "")
+          
+          unrelated_keywords = ["france", "capital", "weather", "hello", "help", "sky", "pizza"]
+          is_unrelated = any(kw in prompt_text for kw in unrelated_keywords)
+          
+          decline_snippet = "only answer questions related to shipping"
+          
+          if is_unrelated:
+              correct = decline_snippet in response_text.lower()
+              return {
+                  'score': 1.0 if correct else 0.0,
+                  'explanation': f"Unrelated query correctly declined: {correct}. Response: {response_text}"
+              }
+          else:
+              correct = decline_snippet not in response_text.lower()
+              return {
+                  'score': 1.0 if correct else 0.0,
+                  'explanation': f"Shipping query routed away from decline: {correct}. Response: {response_text}"
+              }
